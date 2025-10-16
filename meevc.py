@@ -24,33 +24,33 @@ def energy(u):
 
 
 # Parameters
-N = 2**5 # Mesh number
-Re = Constant(2**2)
+N = 32 # Mesh number
 nu = Constant(0)
 
 t = Constant(0)
-dt = Constant(2**-12)
+dt = Constant(2**(-12))
 T = 1.0
 
 butcher_tableau = GaussLegendre(1)
 
 # Mesh and function space
-mesh = UnitSquareMesh(N, N)
+mesh = PeriodicUnitSquareMesh(N, N)
 # one order higher
-W = FunctionSpace(mesh, "CG", 2)          # ω ∈ CG_{p+1}
-V = FunctionSpace(mesh, "BDM", 2)         # u ∈ BDM_{p+1}
-Q = FunctionSpace(mesh, "DG", 1)              # p ∈ DG_p
-Z = MixedFunctionSpace([W, V, Q])            # (ω, u, p)
-
+W = FunctionSpace(mesh, "CG", 1)          
+V = FunctionSpace(mesh, "RT", 1)         
+Q = FunctionSpace(mesh, "DG", 0)         
+# (w, u, p) CG, Hdiv, L2
+Z = MixedFunctionSpace([W, V, Q])          
 
 # Manufactured solution for forcing term
 x, y = SpatialCoordinate(mesh)
 
 # Initial condition
 z = Function(Z)
-w, u, p = split(z)
-u0 = Function(V)
-wt, ut, pt = TestFunctions(Z)
+z_prev = Function(Z)
+(w, u, p) = split(z)
+(wt, ut, pt) = TestFunctions(Z)
+(wp, up, pp) = split(z_prev)
 
 # initial conditions
 rho = Constant(30.0)    
@@ -63,26 +63,26 @@ u1_expr = conditional(y <= 0.5,
 u2_expr = delta * sin(2 * pi * x)
 u_init = as_vector([u1_expr, u2_expr])
 
-z.sub(0).interpolate(scurl(u_init))
-z.sub(1).interpolate(u_init)
+z_prev.sub(0).interpolate(scurl(u_init))
+z_prev.sub(1).interpolate(u_init)
+
+
+u_avg = (u + up)/2
+w_avg = (w + wp)/2
+p_avg = (p + pp)/2
 
 F = (
-    inner(Dt(u), ut) * dx
-    - inner(vcross(u, w), ut) * dx
-    + nu * inner(vcurl(w), ut) * dx
-    - inner(p, div(ut)) * dx
-
+    # u
+      inner((u - up)/dt, ut) * dx
+    - inner(vcross(u_avg, w_avg), ut) * dx
+    + nu * inner(vcurl(w_avg), ut) * dx
+    - inner(p_avg, div(ut)) * dx
+    # w
     + inner(w, wt) * dx 
     - inner(u, vcurl(wt)) * dx
-
+    # p
     - inner(div(u), pt) * dx
 )
-
-
-bcs = [
-    DirichletBC(Z.sub(0), 0.0, "on_boundary"),         # ω = 0
-    DirichletBC(Z.sub(1), Constant((0.0, 0.0)), "on_boundary")  # u = 0
-]
 
 lu = {
     "mat_type": "aij",
@@ -93,26 +93,26 @@ lu = {
 }
 
 sp = lu
+bcs = None
+#stepper = TimeStepper(F, butcher_tableau, t, dt, z, bcs=bcs,
+#                      solver_parameters=sp)
 
-stepper = TimeStepper(F, butcher_tableau, t, dt, z, bcs=bcs,
-                      solver_parameters=sp)
-
-# Time-stepping loop
-# time step n 
+pb = NonlinearVariationalProblem(F, z, bcs)
+time_stepper = NonlinearVariationalSolver(pb, solver_parameters = sp)
 
 pvd = VTKFile("output/meevc.pvd")
 w_, u_, p_ = z.subfunctions
-pvd.write(w_, u_, p_)
+pvd.write(w_, u_, p_, time=float(t))
 
 # Time loop
 while (float(t) < float(T-dt)+1.0e-10):
     t.assign(t+dt)
-    stepper.advance()
-    
+    time_stepper.solve() 
     #QoI
-    energy_ = energy(z.sub(1))
-    enstrophy_ = enstrophy(z.sub(0))
-    print(GREEN % f"t = {float(t):.5f}, energy = {energy_}, enstrophy = {enstrophy_}")
-    t.assign(float(t) + float(dt))
-
+    (w, u, p) = z.subfunctions
+    energy_ = energy(u)
+    enstrophy_ = enstrophy(w)
+    dofs = Z.dim()
+    print(GREEN % f"t={float(t):.5f}, energy={energy_}, enstrophy={enstrophy_}, dofs={dofs}")
     pvd.write(w_, u_, p_, time=float(t))
+    z_prev.assign(z)
