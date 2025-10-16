@@ -24,11 +24,11 @@ def energy(u):
 
 
 # Parameters
-N = 32 # Mesh number
+N = 100 # Mesh number
 nu = Constant(0)
 
 t = Constant(0)
-dt = Constant(2**(-12))
+dt = Constant(0.01)
 T = 1.0
 
 butcher_tableau = GaussLegendre(1)
@@ -101,6 +101,7 @@ pb = NonlinearVariationalProblem(F, z, bcs)
 time_stepper = NonlinearVariationalSolver(pb, solver_parameters = sp)
 
 pvd = VTKFile("output/meevc.pvd")
+z.assign(z_prev)
 w_, u_, p_ = z.subfunctions
 pvd.write(w_, u_, p_, time=float(t))
 
