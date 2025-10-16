@@ -1,5 +1,6 @@
 # Andrews-PhD-2025
 # potential form with 3 AVs
+# div u is weakly satisfied
 
 from firedrake import *
 import csv
@@ -14,16 +15,18 @@ baseN = 4
 # physical parameters
 Re = Constant(1)
 Rem = Constant(1)
+nu = Constant(1) # 1/Re
+eta = Constant(1) # 1/Rem
 S = Constant(1)
-RH = Constant(1)
+RH = Constant(0)
 alpha = 1.0
 beta = 1.0
 
 # time parameters
 stage = 1
 t = Constant(0)
-dt = Constant(0.001)
-T = 1.0
+dt = Constant(0.01)
+T = 1
 
 def energy(u, A):
     return assemble(0.5 * inner(u, u) * dx + S * inner(curl(A), curl(A)) * dx)
@@ -53,7 +56,10 @@ butcher_tableau=GaussLegendre(stage)
 def g(x):
     return 32 * x**3 * (x - 1) ** 3
 
-A_ex = as_vector([y*g(x) * g(y) * g(z0), -x*g(x)*g(y)*g(z0), g(x)*g(y)*g(z0)])
+
+A_ex = as_vector([10 * y*g(x) * g(y) * g(z0), -10 * x*g(x)*g(y)*g(z0), 10 * g(x)*g(y)*g(z0)])
+
+
 
 z.sub(1).interpolate(A_ex)
 
@@ -64,13 +70,13 @@ F = (
     - inner(cross(u, w), ut) * dx
     + inner(grad(p), ut) * dx
     - S * inner(cross(j, H), ut) * dx
-    + 1/Re * inner(curl(u), curl(ut)) * dx
+    + nu * inner(curl(u), curl(ut)) * dx
     # equation for A
     + inner(Dt(A), At) * dx
     - inner(cross(u, H), At) * dx
     + inner(grad(phi), At) * dx
     + RH * inner(cross(j, H), At) * dx
-    + 1/Rem * inner(j, At) * dx
+    + eta * inner(j, At) * dx
     # equation for j
     + inner(j, jt) * dx
     - inner(curl(A), curl(jt)) * dx
@@ -106,10 +112,11 @@ while (float(t) < float(T - dt) + 1.0e-10):
         print(GREEN % f"Solving for t = {float(t):.4f}")
     stepper.advance()
     (u, A, j, H, w, p, phi) = z.subfunctions
+    
+    divB_ = norm(curl(A), "L2")
     energy_ = energy(u, A)
     helicity_mag_ = helicity_mag(A)
     helicity_cross_ = helicity_cross(u, A)
     helicity_hybrid_ = helicity_mag_ + alpha * beta * helicity_cross_
-    print(f"time={float(t):.4f}, energy={energy_}, Maghelicity={helicity_mag_}, Crosshelicity={helicity_cross_}, Hybridhelicity={helicity_hybrid_}")
-
+    print(f"time={float(t):.4f}, divB = {divB_}, energy={energy_}, Maghelicity={helicity_mag_}, Crosshelicity={helicity_cross_}, Hybridhelicity={helicity_hybrid_}")
 
