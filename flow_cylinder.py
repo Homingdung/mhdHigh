@@ -24,16 +24,18 @@ def energy(u):
 
 
 # Parameters
-N = 200 # Mesh number
 nu = Constant(1)
 
 t = Constant(0)
-dt = Constant(1/200)
+dt = Constant(1/400)
 T = 1.0
 
 
 # Mesh and function space
-mesh = Mesh("cylinder.msh")
+nref = 2
+base = Mesh("cylinder.msh")
+mh = MeshHierarchy(base, nref)
+mesh = mh[-1]
 # one order higher
 W = FunctionSpace(mesh, "CG", 1)          
 V = FunctionSpace(mesh, "RT", 1)         
@@ -89,7 +91,9 @@ y1 = 0.41
 u_lid = as_vector([4 * UU * y * (y1 - y) / (y1**2), 0])
 
 bcs = [DirichletBC(Z.sub(1), u_lid, (2,)),
-       DirichletBC(Z.sub(1), Constant((0, 0)), (3, 4))]
+       DirichletBC(Z.sub(1), Constant((0, 0)), (3, 4))
+      
+]
 
 pb = NonlinearVariationalProblem(F, z, bcs)
 time_stepper = NonlinearVariationalSolver(pb, solver_parameters = sp)

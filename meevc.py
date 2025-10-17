@@ -28,7 +28,7 @@ N = 100 # Mesh number
 nu = Constant(0)
 
 t = Constant(0)
-dt = Constant(0.01)
+dt = Constant(0.001)
 T = 1.0
 
 butcher_tableau = GaussLegendre(1)
