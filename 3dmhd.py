@@ -100,7 +100,47 @@ lu = {
     "pc_type": "lu",
     "pc_factor_mat_solver_type": "mumps",
 }
-sp = lu
+ICNTL_14 = 5000
+tele_reduc_fac = int(MPI.COMM_WORLD.size/4)
+if tele_reduc_fac < 1:
+    tele_reduc_fac = 1
+
+star = {
+    "snes_type": "newtonls",
+    "snes_monitor": None,
+    "ksp_monitor": None,
+    "ksp_type": "fgmres",
+    "ksp_converged_reason": None,
+    "ksp_gmres_restart": 100,
+    #"snes_rtol": 1.e-10,#
+    #"snes_atol": 1.e-10,#
+    "ksp_rtol": 1.e-8,
+    "pc_type": "mg",
+    "mg_levels": {
+        "ksp_type": "chebyshev",
+        "ksp_chebyshev_esteig": "0,0.25,0,1.2",
+        #"ksp_chebyshev_esteig": "1.0,0.0,0,1.0",# Pablo
+        #"ksp_chebyshev_kind": "opt_fourth",
+        "ksp_convergence_test": "skip",
+        "ksp_max_it": 2,
+        "pc_type": "python",
+        "pc_python_type": "firedrake.ASMStarPC",
+        "pc_star_construct_dim": 0,
+        "pc_star_backend_type": "tinyasm"
+    },
+    "mg_coarse": {
+        "ksp_type": "preonly",
+        "pc_type": "telescope",
+        "pc_telescope_reduction_factor": tele_reduc_fac,
+        "pc_telescope_subcomm_type": "contiguous",
+        "telescope_pc_type": "lu",
+        "telescope_pc_factor_mat_solver_type": "mumps",
+        "telescope_pc_factor_mat_mumps_icntl_14": ICNTL_14,
+    }
+}
+
+
+sp = star
 dirichlet_ids = ("on_boundary",)
 bcs = [DirichletBC(Z.sub(index), 0, subdomain) for index in range(len(Z)) for subdomain in dirichlet_ids]
 
