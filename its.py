@@ -182,7 +182,7 @@ def run_simulation(nu, eta, stage, nref, k):
     size = A.getSize()
     dofs = size[0]
 
-    output_dir = f"output_tg/k{k}_baseN{baseN}_nref{nref}_stage{stage}_nu{float(nu)}_eta{float(eta)}_dt{float(dt)}_T{T}_dofs{dofs}"
+    output_dir = f"output/k{k}_baseN{baseN}_nref{nref}_stage{stage}_nu{float(nu)}_eta{float(eta)}_dt{float(dt)}_T{T}_dofs{dofs}"
     if mesh.comm.rank == 0:
         os.makedirs(output_dir, exist_ok=True)
     mesh.comm.barrier()
@@ -228,7 +228,7 @@ def run_simulation(nu, eta, stage, nref, k):
     P_.rename("TotalPressure")
     B_.rename("MagneticField")
     j_.rename("Current")
-    pvd = VTKFile("{output_dir}/orzag-Tang.pvd")
+    pvd = VTKFile(f"{output_dir}/orzag-Tang.pvd")
     pvd.write(*z.subfunctions, time=float(t))
 
 
