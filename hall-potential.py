@@ -15,7 +15,7 @@ baseN = 4
 Re = Constant(1)
 Rem = Constant(1)
 S = Constant(1)
-RH = Constant(1)
+RH = Constant(0)
 alpha = 1.0
 beta = 1.0
 
@@ -94,9 +94,34 @@ lu = {
 	 "pc_type": "lu",
 	 "pc_factor_mat_solver_type":"mumps"
 }
+star = {
+    "snes_type": "newtonls",
+    "snes_monitor": None,
+    "ksp_monitor": None,
+    "ksp_type": "fgmres",
+    "ksp_converged_reason": None,
+    "ksp_gmres_restart": 100,
+    "ksp_rtol": 1.e-8,
+    "pc_type": "mg",
+    "mg_levels": {
+        "ksp_type": "chebyshev",
+        "ksp_chebyshev_esteig": "0.0,0.25,0,1.2",
+        "ksp_convergence_test": "skip",
+        "ksp_max_it": 2,
+        "pc_type": "python",
+        "pc_python_type": "firedrake.ASMStarPC",
+        "pc_star_construct_dim": 0,
+        "pc_star_backend_type": "tinyasm"
+    },
+    "mg_coarse": {
+        "ksp_type": "preonly",
+        "pc_type": "lu",
+        "factor_mat_solver_type": "mumps"
+    }
+}
 
 
-sp = lu
+sp = star
 
 stepper = TimeStepper(F, butcher_tableau, t, dt, z, solver_parameters = sp)
 
